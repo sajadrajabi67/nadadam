@@ -308,7 +308,7 @@ jobs:
           p = Path("app/package.json")
           data = json.loads(p.read_text(encoding="utf-8"))
           data["version"] = "2.0.0"
-          p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          p.write_text(json.dumps(data, ensure_ascii=False, indent=2) + chr(10), encoding="utf-8")
           print("Application package version set to 2.0.0")
           PY
           cd app
@@ -367,11 +367,25 @@ jobs:
           # Set Android's installer-facing version name and monotonically increasing version code.
           python3 - <<'PY'
           from pathlib import Path
-          import re
           p = Path("android/app/build.gradle")
-          s = p.read_text(encoding="utf-8")
-          s, code_count = re.subn(r"(?m)^(\\s*versionCode\\s+)\\d+\\s*$", r"\\g<1>2", s, count=1)
-          s, name_count = re.subn(r'(?m)^(\\s*versionName\\s+)[^\\n]+          python3 ../.github/scripts/patch_android_backup.py
+          lines = p.read_text(encoding="utf-8").splitlines()
+          found_code = found_name = False
+          for i, line in enumerate(lines):
+              stripped = line.strip()
+              if stripped.startswith("versionCode "):
+                  indent = line[:len(line) - len(line.lstrip())]
+                  lines[i] = indent + "versionCode 2"
+                  found_code = True
+              elif stripped.startswith("versionName "):
+                  indent = line[:len(line) - len(line.lstrip())]
+                  lines[i] = indent + 'versionName "2.0.0"'
+                  found_name = True
+          if not found_code or not found_name:
+              raise SystemExit("Could not safely set Android versionCode/versionName.")
+          p.write_text(chr(10).join(lines) + chr(10), encoding="utf-8")
+          print("Android versionCode=2, versionName=2.0.0")
+          PY
+          python3 ../.github/scripts/patch_android_backup.py
           # Exact alarms are required for reminders to fire at the selected clock time on Android 12+.
           python3 - <<'PY'
           from pathlib import Path
